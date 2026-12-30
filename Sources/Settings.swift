@@ -42,6 +42,7 @@ final class PreferencesModel: ObservableObject {
     @Published var smooth = false
     @Published var mos = false
     @Published var finderCut = false
+    @Published var finderButtons = false
     @Published var movePending = false
     @Published var exclusive = false
     @Published var shotReady = false
@@ -139,7 +140,7 @@ final class PreferencesModel: ObservableObject {
                 guard
                     confirm(
                         "导入快捷键设置",
-                        "将导入中英文切换、滚轮、截图、访达剪切、Alt + 1 和附加键位偏好。附加键位将启用"
+                        "将导入中英文切换、滚轮、截图、访达剪切、鼠标侧键、Alt + 1 和附加键位偏好。附加键位将启用"
                             + (extras.isEmpty ? " 0 项" : " " + extras.joined(separator: "、")) + "。不改动系统权限或开机设置。",
                         "导入")
                 else { return }
@@ -159,7 +160,7 @@ struct SettingsView: View {
                     Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 44, height: 44)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("顺手").font(.system(size: 19, weight: .semibold))
-                        Text("版本 2.3").font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text("版本 2.4").font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }.padding(.bottom, 22).padding(.leading, 3)
                 ForEach(Page.allCases, id: \.self) { page in
@@ -483,6 +484,22 @@ struct SettingsView: View {
     var mouse: some View {
         Group {
             if !vm.access { permission }
+            card {
+                row("访达侧键导航", "用鼠标侧键后退或前进，沿用当前标签页的浏览历史。其他应用保留原操作。") {
+                    toggle(vm.profile.finderButtons ?? true, "finderButtons")
+                }
+                if vm.profile.finderButtons != false {
+                    Divider()
+                    row("互换前进和后退", "如果两个侧键方向相反，请打开此项。") {
+                        toggle(vm.profile.reverseButtons ?? false, "reverseButtons")
+                    }
+                    HStack {
+                        tag(vm.finderButtons ? "已启用" : (vm.access ? "未启用" : "待授权"), vm.finderButtons)
+                        Text("请在访达窗口中先进入一个文件夹，再按后退侧键。").foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                }
+            }
             scrolling
             card {
                 row("Ctrl + 滚轮", "向上放大，向下缩小。优先交给当前应用，保留普通滚动。") { toggle(vm.profile.wheel, "wheel") }
@@ -531,7 +548,7 @@ struct SettingsView: View {
     var transfer: some View {
         Group {
             card {
-                row("快捷键配置", "迁移 Ctrl 键识别、输入法开关、滚轮、平滑参数、Alt + Q、Alt + 1 和附加快捷键。不会导出具体设备、窗口标题、输入内容或系统权限。") {
+                row("快捷键配置", "迁移 Ctrl 键识别、输入法开关、鼠标侧键、滚轮、平滑参数、Alt + Q、Alt + 1 和附加快捷键。不会导出具体设备、窗口标题、输入内容或系统权限。") {
                     EmptyView()
                 }
                 HStack {

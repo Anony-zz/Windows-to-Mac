@@ -49,7 +49,18 @@ import Foundation
         let copy = try Profile.parse(data)
         precondition(copy == Profile(user) && !String(decoding: data, as: UTF8.self).contains("private-example"))
         precondition((try? Profile.parse(Data(repeating: 0, count: 17000))) == nil)
-        precondition(profile.format == 3 && profile.finderCut == true)
+        precondition(profile.format == 4 && profile.finderCut == true)
+        precondition(profile.finderButtons == true && profile.reverseButtons == false)
+        var v3 = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        v3["format"] = 3
+        v3.removeValue(forKey: "finderButtons")
+        v3.removeValue(forKey: "reverseButtons")
+        user.set(true, forKey: "finderButtonsOff")
+        user.set(true, forKey: "reverseButtons")
+        try Profile.parse(JSONSerialization.data(withJSONObject: v3)).save(user)
+        precondition(Profile(user).finderButtons == false && Profile(user).reverseButtons == true)
+        profile.save(user)
+        precondition(Profile(user).finderButtons == true && Profile(user).reverseButtons == false)
         var v2 = try JSONSerialization.jsonObject(with: data) as! [String: Any]
         v2.removeValue(forKey: "finderCut")
         v2["format"] = 2

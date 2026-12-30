@@ -16,8 +16,12 @@ struct Profile: Codable, Equatable {
     var duration: Int?
     var screenshot: Bool?
     var finderCut: Bool?
+    var finderButtons: Bool?
+    var reverseButtons: Bool?
     init(_ p: UserDefaults) {
-        format = 3
+        format = 4
+        finderButtons = !p.bool(forKey: "finderButtonsOff")
+        reverseButtons = p.bool(forKey: "reverseButtons")
         finderCut = !p.bool(forKey: "finderCutOff")
         smooth = !p.bool(forKey: "smoothOff")
         screenshot = !p.bool(forKey: "screenshotOff")
@@ -35,7 +39,7 @@ struct Profile: Codable, Equatable {
     static func parse(_ data: Data) throws -> Profile {
         guard data.count < 16384 else { throw SettingError("文件过大，请选择顺手导出的 JSON。") }
         let profile = try JSONDecoder().decode(Profile.self, from: data)
-        guard [1, 2, 3].contains(profile.format), (24...120).contains(profile.step ?? 64),
+        guard [1, 2, 3, 4].contains(profile.format), (24...120).contains(profile.step ?? 64),
             (80...360).contains(profile.duration ?? 175),
             ["auto", "command", "control"].contains(profile.modifier)
         else {
@@ -44,6 +48,8 @@ struct Profile: Codable, Equatable {
         return profile
     }
     func save(_ p: UserDefaults) {
+        if let finderButtons { p.set(!finderButtons, forKey: "finderButtonsOff") }
+        if let reverseButtons { p.set(reverseButtons, forKey: "reverseButtons") }
         if let finderCut { p.set(!finderCut, forKey: "finderCutOff") }
         if let smooth { p.set(!smooth, forKey: "smoothOff") }
         if let screenshot { p.set(!screenshot, forKey: "screenshotOff") }

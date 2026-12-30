@@ -17,6 +17,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
     private let wheel = WheelZoom()
     private let display = DisplayOptions()
     private let cut = FinderCut()
+    private let sides = FinderButtons()
     private let region = RegionCapture()
     private var previousState = ""
     private func refreshStatus(force: Bool = false) {
@@ -25,6 +26,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
             ready, keys, wheel.zooming, wheel.smoothing, wheel.smooth.mos, extras.shotReady, files.enabled,
             input.running, keepAwake.running, taking,
             switcher.keys.sameEnabled, wasEnabled, cut.pending, cut.ready, cut.conflict, cut.registered,
+            sides.running,
         ].map { $0 ? "1" : "0" }.joined()
         guard force || state != previousState else { return }
         previousState = state
@@ -33,9 +35,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
                 "permission": ready, "switching": keys, "same": switcher.keys.sameEnabled, "zoom": wheel.zooming,
                 "smooth": wheel.smoothing, "mos": wheel.smooth.mos, "screenshot": extras.shotReady,
                 "screenshotMode": extras.screenshot.rawValue,
-                "finderCut": cut.ready, "finderCutKey": cut.registered, "movePending": cut.pending,
+                "finderButtons": sides.running, "finderCut": cut.ready, "finderCutKey": cut.registered, "movePending": cut.pending,
                 "login": files.enabled, "input": input.running, "awake": keepAwake.running, "pid": Int(getpid()),
             ], forKey: "serviceState")
+        vm.finderButtons = sides.running
         vm.finderCut = cut.ready
         vm.movePending = cut.pending
         vm.keys = keys
@@ -136,6 +139,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         region.onIssue = { [weak self] text in self?.alert("截图未完成", text) }
         extras.direct = { [weak self] in self?.beginDirect() }
         cut.suspended = { [weak self] in (self?.switcher.active ?? true) || (self?.region.active ?? false) }
+        sides.suspended = cut.suspended
         cut.changed = { [weak self] in self?.refreshStatus(force: true) }
         extras.suspended = { [weak self] in (self?.switcher.active ?? true) || (self?.region.active ?? false) }
         wheel.smooth.suspended = { [weak self] in
@@ -176,6 +180,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
             if self.ready { self.wheel.check() } else if self.wheel.port != nil { self.wheel.stop() }
             if changedAccess { self.updateExtras() }
             self.cut.sync()
+            if !changedAccess && self.ready && !self.sides.running && self.vm.profile.finderButtons != false {
+                self.sides.configure(true, reversed: self.vm.profile.reverseButtons ?? false)
+            }
             let now = ProcessInfo.processInfo.systemUptime
             if now - self.lastKeyboardCheck > 8 {
                 self.lastKeyboardCheck = now
@@ -224,6 +231,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         keepAwake.set(false)
         input.stop()
         cut.stop()
+        sides.stop()
         extras.remove()
         if let observer = inputObserver { NotificationCenter.default.removeObserver(observer) }
         wheel.stop()
@@ -263,6 +271,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
     }
     @objc private func cancel() {
         switcher.finish(false)
+        sides.reset()
         cut.cancel()
         region.cancel()
     }
@@ -289,6 +298,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         hasSwap = HardwareKey.devices().contains { $0.state == "swapped" }
         lastFinder = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder"
         cut.configure(ready && profile.finderCut != false)
+        sides.configure(ready && profile.finderButtons != false, reversed: profile.reverseButtons ?? false)
         extras.update(
             profile, access: ready,
             swapped: profile.modifier == "command" || (profile.modifier == "auto" && hasSwap))
@@ -339,6 +349,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
             return
         }
         switch name {
+        case "finderButtons":
+            pref.set(!pref.bool(forKey: "finderButtonsOff"), forKey: "finderButtonsOff")
+            updateExtras()
+        case "reverseButtons":
+            pref.set(!pref.bool(forKey: "reverseButtons"), forKey: "reverseButtons")
+            updateExtras()
         case "finderCut":
             pref.set(!pref.bool(forKey: "finderCutOff"), forKey: "finderCutOff")
             updateExtras()
@@ -610,6 +626,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         pref.set(wheel.reversed, forKey: "reverse")
     }
     @objc private func cancelMove() { cut.cancel() }
+    @objc private func sideMenu() { handleSetting("finderButtons") }
     @objc private func smoothMenu() { handleSetting("smooth") }
     @objc private func inputMenu() { handleSetting("input") }
     @objc private func restoreMenu() { handleSetting("restore") }
@@ -644,6 +661,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
             item(ready ? "启用 Alt + Tab…" : "设置权限…", #selector(ask))
         }
         menu.addItem(.separator())
+        item("访达前进和后退    鼠标侧键", #selector(sideMenu), !pref.bool(forKey: "finderButtonsOff"))
         item("缩放当前应用    Ctrl + 滚轮", #selector(toggleWheel), !wheel.paused)
         item(
             "平滑滚动" + (wheel.smooth.mos && wheel.smooth.enabled ? "    Mos 正在运行" : ""), #selector(smoothMenu),

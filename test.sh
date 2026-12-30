@@ -16,7 +16,7 @@ xcrun swiftc -swift-version 5 Sources/{Presets,Input,Profile}.swift Tests/TestHa
 "$tmp/testHabits"
 xcrun swiftc -swift-version 5 Sources/{Scroll,Screenshot}.swift Tests/ScrollTest.swift -o "$tmp/testScroll"
 "$tmp/testScroll"
-xcrun swiftc -swift-version 5 Sources/{FinderCut,Wheel,Rules,Scroll}.swift Tests/FinderTest.swift -o "$tmp/testFinder"
+xcrun swiftc -swift-version 5 Sources/{FinderCut,FinderButtons,Wheel,Rules,Scroll}.swift Tests/FinderTest.swift -o "$tmp/testFinder"
 "$tmp/testFinder"
 xcrun swiftc -swift-version 5 Sources/Region.swift Tests/RegionTest.swift -o "$tmp/testRegion"
 "$tmp/testRegion"
